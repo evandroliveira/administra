@@ -68,6 +68,12 @@
 
     if ($isAdmin) {
         $menuItems[] = [
+            'label' => 'Backups',
+            'route' => route('backup.index'),
+            'active' => 'backup.*',
+            'icon' => 'bi-shield-lock',
+        ];
+        $menuItems[] = [
             'label' => 'Usuários',
             'route' => route('usuarios.index'),
             'active' => 'usuarios.*',

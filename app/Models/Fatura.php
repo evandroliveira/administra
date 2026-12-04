@@ -22,6 +22,15 @@ class Fatura extends Model
         'invoice_url',
         'checkout_url',
         'payload',
+        'nota_fiscal_external_id',
+        'status_nota_fiscal',
+        'nota_fiscal_numero',
+        'nota_fiscal_chave',
+        'nota_fiscal_url_pdf',
+        'nota_fiscal_url_xml',
+        'nota_fiscal_mensagem',
+        'nota_fiscal_payload',
+        'nota_fiscal_emitida_em',
     ];
 
     protected $casts = [
@@ -29,6 +38,8 @@ class Fatura extends Model
         'vencimento' => 'date',
         'pago_em' => 'datetime',
         'payload' => 'array',
+        'nota_fiscal_payload' => 'array',
+        'nota_fiscal_emitida_em' => 'datetime',
     ];
 
     public function empresa(): BelongsTo

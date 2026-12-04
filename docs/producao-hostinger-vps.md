@@ -146,6 +146,27 @@ Para tarefas agendadas:
 * * * * * cd /var/www/app && php artisan schedule:run >> /dev/null 2>&1
 ```
 
+## Backups por empresa
+
+O agendador executa `backup:empresas` diariamente às 2h no fuso configurado na aplicacao. Configure o cron acima; sem ele, o backup diario nao sera executado. Confira com `php artisan schedule:list` e monitore os logs e o horario da ultima copia no painel. O comando retorna erro se alguma empresa falhar, mas nao envia notificacao automatica.
+
+Administradores podem gerar e baixar copias da propria empresa na tela Backups, confirmando sua senha de acesso. Cada ZIP usa AES-256 e tem uma senha propria da empresa, disponivel na mesma tela. Baixe regularmente os arquivos para outro local e guarde a senha separadamente. A senha depende da `APP_KEY`: preserve a senha antiga antes de alterar essa chave, pois ela sera necessaria para abrir copias anteriores.
+
+As copias ficam em `storage/app/private/backups`, fora do diretorio publico. Copias com mais de cinco dias sao removidas somente apos outra copia da empresa ser gerada e verificada com sucesso. Um backup apenas na mesma VPS nao protege contra perda do servidor. Erros de leitura, imagens ausentes ou caminhos de imagens antigos/externos impedem a geracao e devem ser corrigidos; os detalhes ficam no log. O servidor precisa de suporte a ZIP AES-256 no PHP.
+
+O arquivo contem cadastros, estoque, vendas, financeiro operacional, dados basicos dos usuarios e imagens locais vinculadas. Senhas, chaves de integracao, sessoes, payloads de integracao, assinaturas, faturas da plataforma e eventos webhook nao sao incluidos. Ele nao e um backup completo do banco ou do servidor. Configure tambem um backup independente da plataforma inteira. Ao acrescentar tabelas ou dados operacionais ao sistema, atualize e teste explicitamente o escopo do backup e da restauracao.
+
+### Recuperacao assistida em ambiente isolado
+
+O comando abaixo reconstrói os dados de uma loja **apenas fora de producao**, em banco MySQL, MariaDB ou SQLite vazio e armazenamento publico isolado. Nao sobrescreve uma loja existente nem mescla dados em producao. Antes de usá-lo, prepare uma instalacao separada com `APP_ENV` diferente de `production`, banco e diretorio de arquivos exclusivos, as mesmas migracoes do backup e sem seeders ou dados existentes. Confira duas vezes a conexao e o armazenamento: o comando grava no ambiente configurado.
+
+```bash
+php artisan migrate --force
+php artisan backup:restaurar-isolado /caminho/para/backup.zip --confirmar-ambiente-isolado
+```
+
+O comando pede a senha do ZIP de forma interativa, valida o manifesto e os hashes e interrompe a restauracao se o banco estiver preenchido ou as migracoes divergirem. Em caso de erro no banco, a transacao e revertida e os arquivos criados sao removidos. Teste os dados e imagens restaurados antes de qualquer recuperacao real. Senhas de usuarios sao substituidas por valores aleatorios; papeis, assinaturas e chaves devem ser reconfigurados pelo operador. A incorporacao em um banco de producao existente exige reconciliacao assistida de identificadores, relacoes e cobrancas; este comando nao faz essa mescla.
+
 ## Checklist final
 
 1. www.lojagerencia.com.br abre com cadeado HTTPS

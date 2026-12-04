@@ -7,6 +7,20 @@
 <a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
 </p>
 
+## Importação de clientes e produtos
+
+Administradores e gerentes podem acessar **Importar clientes** ou **Importar produtos** na respectiva lista. Baixe o modelo, envie um CSV UTF-8 ou XLSX, relacione as colunas, confira a prévia e confirme. O relatório informa as linhas importadas e os erros; somente linhas válidas na prévia e na confirmação são incluídas. Registros existentes não são alterados.
+
+Cada arquivo deve ter cabeçalho, até 500 linhas de dados, 40 colunas e 2 MB. O XLSX deve ter uma única aba e valores fixos, sem fórmulas. Formate documentos, CEP, telefones e códigos como texto para preservar zeros à esquerda; confira os valores na prévia. Clientes seguem os campos obrigatórios do cadastro. Para produtos, categorias informadas precisam estar ativas na empresa e o limite do plano é respeitado. Não são importadas imagens ou movimentações de estoque.
+
+Os dados da prévia são criptografados e vinculados ao usuário e à empresa, com validade de 30 minutos por etapa. A aplicação não mantém o arquivo enviado, embora o PHP possa criar um arquivo temporário durante o upload. Faça backup antes de migrações e confira o resultado antes de usar os dados.
+
+## Backups por empresa
+
+Administradores podem acessar **Backups** no menu, gerar ou baixar cópias da própria empresa e consultar a senha do ZIP mediante confirmação da senha de acesso. Os arquivos são criptografados, mantidos na VPS por cinco dias após uma geração bem-sucedida e devem ser baixados regularmente para outro local, com a senha guardada separadamente.
+
+A geração diária às 2h depende da configuração do agendador no servidor. As cópias cobrem dados operacionais e imagens locais, mas não senhas, chaves de integração, sessões, assinaturas, faturas do sistema ou payloads de integração. A recuperação é assistida e disponível apenas em ambiente isolado; não substitui um backup completo da plataforma. Instruções e limitações: [backups na VPS](docs/producao-hostinger-vps.md#backups-por-empresa).
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

@@ -8,6 +8,9 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Schedule;
+
+Schedule::command('backup:empresas')->dailyAt('02:00')->withoutOverlapping();
 
 $legacyPasswordFormat = static function (mixed $password): string {
     if (! is_string($password) || $password === '') {

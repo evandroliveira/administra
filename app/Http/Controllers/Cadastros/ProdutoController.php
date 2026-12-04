@@ -10,6 +10,7 @@ use App\Models\Produto;
 use App\Http\Controllers\Controller;
 use App\Support\Billing\BillingService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 class ProdutoController extends Controller
@@ -66,20 +67,6 @@ class ProdutoController extends Controller
     public function store(StoreProdutoRequest $request)
     {
         $empresa = $this->empresa($request);
-        $billingService = app(BillingService::class);
-        $assinatura = $billingService->ensureCurrentSubscription($empresa);
-
-        if ($billingService->productLimitReached($empresa, $assinatura)) {
-            return back()
-                ->withErrors([
-                    'codigo' => sprintf(
-                        'O plano atual permite até %d produto(s). Faça upgrade para cadastrar mais itens.',
-                        (int) $assinatura->plano->limite_produtos,
-                    ),
-                ])
-                ->withInput();
-        }
-
         $dados = $request->validated();
         $imagens = $request->file('imagens', []);
         unset($dados['imagens']);
@@ -87,7 +74,29 @@ class ProdutoController extends Controller
         $dados['custo_medio'] = (float) ($dados['custo_medio'] ?? 0) > 0 ? $dados['custo_medio'] : $dados['preco_custo'];
         $dados['margem_lucro'] = $this->calcularMargem((float) $dados['preco_custo'], (float) $dados['preco_venda']);
 
-        $produto = Produto::create($dados);
+        $resultado = DB::transaction(function () use ($empresa, $dados) {
+            $empresa = Empresa::query()->whereKey($empresa->id)->lockForUpdate()->firstOrFail();
+            $billingService = app(BillingService::class);
+            $assinatura = $billingService->ensureCurrentSubscription($empresa);
+            if ($billingService->productLimitReached($empresa, $assinatura)) {
+                return ['produto' => null, 'limite' => (int) $assinatura->plano->limite_produtos];
+            }
+
+            return ['produto' => Produto::create($dados), 'limite' => null];
+        });
+
+        if (! $resultado['produto']) {
+            return back()
+                ->withErrors([
+                    'codigo' => sprintf(
+                        'O plano atual permite até %d produto(s). Faça upgrade para cadastrar mais itens.',
+                        $resultado['limite'],
+                    ),
+                ])
+                ->withInput();
+        }
+
+        $produto = $resultado['produto'];
         $this->salvarImagens($produto, $imagens);
 
         if ($request->expectsJson()) {

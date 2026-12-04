@@ -6,7 +6,12 @@
                 <h2 class="h1 fw-semibold text-dark mb-2">Clientes</h2>
                 <p class="text-body-secondary mb-0">Gerencie a base de clientes e acompanhe documentos, contato e credito.</p>
             </div>
-            <a href="{{ route('clientes.create') }}" class="btn btn-primary btn-lg rounded-pill px-4">Novo cliente</a>
+            <div class="d-flex flex-wrap gap-2">
+                @role('admin|gerente')
+                    <a href="{{ route('importacao.inicio', 'clientes') }}" class="btn btn-outline-primary btn-lg rounded-pill px-4">Importar clientes</a>
+                @endrole
+                <a href="{{ route('clientes.create') }}" class="btn btn-primary btn-lg rounded-pill px-4">Novo cliente</a>
+            </div>
         </div>
     </x-slot>
 

@@ -305,6 +305,14 @@
                                         @if (($fatura->payload['local_cancellation']['reason'] ?? null) === 'migrated_to_free_plan')
                                             <div class="mt-1 text-body-secondary">Encerrada ao migrar para plano gratuito.</div>
                                         @endif
+                                        @if ($fatura->status_nota_fiscal)
+                                            <div class="mt-1 text-body-secondary">
+                                                NFS-e: {{ str_replace('_', ' ', ucfirst($fatura->status_nota_fiscal)) }}
+                                                @if ($fatura->nota_fiscal_numero)
+                                                    · Nº {{ $fatura->nota_fiscal_numero }}
+                                                @endif
+                                            </div>
+                                        @endif
                                     </td>
                                     <td class="px-4 py-3">R$ {{ number_format((float) $fatura->valor, 2, ',', '.') }}</td>
                                     <td class="px-4 py-3">{{ optional($fatura->vencimento)->format('d/m/Y') ?? '-' }}</td>
@@ -319,6 +327,12 @@
                                             <a href="{{ $fatura->invoice_url }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-pill">Ver</a>
                                         @else
                                             <span class="text-body-tertiary">-</span>
+                                        @endif
+                                        @if ($fatura->nota_fiscal_url_pdf)
+                                            <a href="{{ $fatura->nota_fiscal_url_pdf }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success rounded-pill">NFS-e PDF</a>
+                                        @endif
+                                        @if ($fatura->nota_fiscal_url_xml)
+                                            <a href="{{ $fatura->nota_fiscal_url_xml }}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-secondary rounded-pill">XML</a>
                                         @endif
                                     </td>
                                 </tr>

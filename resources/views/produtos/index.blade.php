@@ -6,11 +6,14 @@
                 <h2 class="h1 fw-semibold text-dark mb-2">Produtos</h2>
                 <p class="text-body-secondary mb-0">Acompanhe estoque, preco e consumo do limite do plano atual.</p>
             </div>
+            <div class="d-flex flex-wrap gap-2">
+            <a href="{{ route('importacao.inicio', 'produtos') }}" class="btn btn-outline-primary btn-lg rounded-pill px-4">Importar produtos</a>
             @if ($resumoPlano['limite_atingido'])
                 <a href="{{ route('assinatura.show') }}" class="btn btn-warning btn-lg rounded-pill px-4">Gerenciar plano</a>
             @else
                 <a href="{{ route('produtos.create') }}" class="btn btn-primary btn-lg rounded-pill px-4">Novo produto</a>
             @endif
+            </div>
         </div>
     </x-slot>
 

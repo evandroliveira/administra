@@ -15,6 +15,7 @@ ASAAS_API_KEY=
 ASAAS_BASE_URL=https://api.asaas.com/v3
 ASAAS_BILLING_TYPE=UNDEFINED
 ASAAS_SUBSCRIPTION_CYCLE=MONTHLY
+ASAAS_INVOICE_SETTINGS=
 ASAAS_WEBHOOK_TOKEN=
 ASAAS_TIMEOUT=30
 ```
@@ -29,7 +30,26 @@ Preencha assim:
 - `ASAAS_BASE_URL` deve permanecer `https://api.asaas.com/v3` em producao.
 - `ASAAS_BILLING_TYPE` esta em `UNDEFINED` por padrao para o Asaas definir a melhor forma de cobranca disponivel.
 - `ASAAS_SUBSCRIPTION_CYCLE` esta em `MONTHLY`, que e o ciclo esperado hoje pelo projeto.
+- `ASAAS_INVOICE_SETTINGS` deve receber o JSON fiscal completo fornecido pelo contador e configurado para a conta Asaas. A emissao fica para depois da confirmacao do pagamento (`ON_PAYMENT_CONFIRMATION`) se esse campo for omitido no JSON.
 - `ASAAS_TIMEOUT` pode permanecer `30`.
+
+### Emissao de NFS-e das assinaturas
+
+O Asaas e o emissor das NFS-e da assinatura do sistema. Antes de ativar a emissao:
+
+1. Habilite e valide a emissao fiscal na conta Asaas da plataforma.
+2. Obtenha do contador o `municipalServiceId` ou `municipalServiceCode` e os valores fiscais de `taxes`. Os valores dependem do municipio e do regime tributario; nao use valores de exemplo.
+3. Configure `ASAAS_INVOICE_SETTINGS` como um objeto JSON com o servico, os impostos e, se necessario, outros campos aceitos pela API de configuracao fiscal de assinaturas. Os campos `taxes.retainIss`, `iss`, `pis`, `cofins`, `csll`, `inss` e `ir` sao exigidos pelo Asaas. Para Regime Normal no Portal Nacional, inclua tambem os campos de PIS/COFINS exigidos pelo Asaas. Nao envie `taxes.pisCofinsRetentionType`.
+
+Exemplo de estrutura (substitua todos os valores pelos dados validados do seu contador):
+
+```json
+{"municipalServiceCode":"CODIGO_MUNICIPAL","effectiveDatePeriod":"ON_PAYMENT_CONFIRMATION","taxes":{"retainIss":false,"iss":0,"pis":0,"cofins":0,"csll":0,"inss":0,"ir":0}}
+```
+
+O codigo valida a estrutura antes de enviar a configuracao para cada assinatura criada ou sincronizada. Quando a assinatura ja existe, atualiza as regras fiscais; quando e criada, configura a emissao junto ao Asaas. Acompanhe os eventos `INVOICE_AUTHORIZED` e `INVOICE_ERROR` no webhook existente. No painel Asaas, habilite esses eventos para a mesma URL `/webhooks/asaas`; o sistema salva o status, numero e links PDF/XML na fatura da assinatura.
+
+Esta configuracao vale para novas cobrancas recorrentes. Assinaturas Asaas existentes precisam ter as regras de NFS-e configuradas/atualizadas no Asaas para que as proximas cobrancas sejam contempladas. A emissao so fica operacional depois que a configuracao fiscal da conta e o JSON forem validados.
 
 ## 2. Aplicar a configuracao na VPS
 

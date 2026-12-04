@@ -94,6 +94,112 @@ class AssinaturaCobrancaAsaasTest extends TestCase
         });
     }
 
+    public function test_configura_emissao_de_nfse_na_nova_assinatura_apos_confirmacao_de_pagamento(): void
+    {
+        Config::set('billing.provider', 'asaas');
+        Config::set('billing.asaas.api_key', 'token-teste');
+        Config::set('billing.asaas.base_url', 'https://api.asaas.com/v3');
+        Config::set('billing.asaas.invoice_settings', json_encode([
+            'municipalServiceCode' => '1.01',
+            'taxes' => [
+                'retainIss' => false,
+                'iss' => 2,
+                'pis' => 0,
+                'cofins' => 0,
+                'csll' => 0,
+                'inss' => 0,
+                'ir' => 0,
+                'pisCofinsRetentionType' => 'NOT_WITHHELD',
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $this->empresa->update([
+            'documento' => '24971563792',
+            'telefone' => '(44) 99837-7255',
+        ]);
+
+        Http::fake([
+            'https://api.asaas.com/v3/customers' => Http::response([
+                'id' => 'cus_nfse_123',
+            ]),
+            'https://api.asaas.com/v3/subscriptions' => Http::response([
+                'id' => 'sub_nfse_123',
+            ]),
+            'https://api.asaas.com/v3/subscriptions/sub_nfse_123/invoiceSettings' => Http::response([
+                'municipalServiceCode' => '1.01',
+            ]),
+            'https://api.asaas.com/v3/subscriptions/sub_nfse_123/payments' => Http::response([
+                'data' => [],
+            ]),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('assinatura.cobranca.store'))
+            ->assertRedirect(route('assinatura.show'));
+
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'POST'
+                && $request->url() === 'https://api.asaas.com/v3/subscriptions/sub_nfse_123/invoiceSettings'
+                && $request['municipalServiceCode'] === '1.01'
+                && $request['effectiveDatePeriod'] === 'ON_PAYMENT_CONFIRMATION'
+                && ! array_key_exists('pisCofinsRetentionType', $request['taxes']);
+        });
+    }
+
+    public function test_atualiza_configuracao_de_nfse_quando_assinatura_asaas_ja_existe(): void
+    {
+        Config::set('billing.provider', 'asaas');
+        Config::set('billing.asaas.api_key', 'token-teste');
+        Config::set('billing.asaas.base_url', 'https://api.asaas.com/v3');
+        Config::set('billing.asaas.invoice_settings', json_encode([
+            'municipalServiceCode' => '1.01',
+            'taxes' => [
+                'retainIss' => false,
+                'iss' => 2,
+                'pis' => 0,
+                'cofins' => 0,
+                'csll' => 0,
+                'inss' => 0,
+                'ir' => 0,
+            ],
+        ], JSON_THROW_ON_ERROR));
+
+        $assinatura = app(BillingService::class)->ensureCurrentSubscription($this->empresa);
+        $this->empresa->update([
+            'documento' => '24971563792',
+            'telefone' => '(44) 99837-7255',
+        ]);
+        $assinatura->update([
+            'gateway_customer_id' => 'cus_existing_nfse',
+            'gateway_subscription_id' => 'sub_existing_nfse',
+            'status' => 'ativa',
+        ]);
+
+        Http::fake([
+            'https://api.asaas.com/v3/customers/cus_existing_nfse' => Http::response([
+                'id' => 'cus_existing_nfse',
+            ]),
+            'https://api.asaas.com/v3/subscriptions/sub_existing_nfse' => Http::response([
+                'id' => 'sub_existing_nfse',
+            ]),
+            'https://api.asaas.com/v3/subscriptions/sub_existing_nfse/invoiceSettings' => Http::response([
+                'municipalServiceCode' => '1.01',
+            ]),
+            'https://api.asaas.com/v3/subscriptions/sub_existing_nfse/payments' => Http::response([
+                'data' => [],
+            ]),
+        ]);
+
+        $this->actingAs($this->admin)
+            ->post(route('assinatura.cobranca.store'))
+            ->assertRedirect(route('assinatura.show'));
+
+        Http::assertSent(function (Request $request) {
+            return $request->method() === 'PUT'
+                && $request->url() === 'https://api.asaas.com/v3/subscriptions/sub_existing_nfse/invoiceSettings';
+        });
+    }
+
     public function test_admin_prefere_pagamento_em_aberto_com_url_quando_gateway_retorna_historico_misto(): void
     {
         Config::set('billing.provider', 'asaas');

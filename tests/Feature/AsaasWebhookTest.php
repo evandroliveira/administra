@@ -126,6 +126,87 @@ class AsaasWebhookTest extends TestCase
         $this->assertSame($fatura->id, $evento->fatura_id);
     }
 
+    public function test_webhook_asaas_atualiza_nota_fiscal_da_fatura_de_assinatura(): void
+    {
+        Config::set('billing.asaas.webhook_token', 'token-webhook');
+
+        $plano = Plano::query()->create([
+            'nome' => 'Plano NFS-e',
+            'descricao' => 'Plano com emissão fiscal',
+            'valor_mensal' => 97,
+            'limite_usuarios' => 5,
+            'limite_produtos' => 1000,
+            'permite_promissoria' => true,
+            'permite_relatorios_pdf' => true,
+            'permite_exportacao_xlsx' => true,
+            'ativo' => true,
+        ]);
+
+        $empresa = Empresa::query()->create([
+            'nome' => 'Cliente NFS-e',
+            'slug' => 'cliente-nfse',
+            'ativa' => true,
+        ]);
+
+        $assinatura = Assinatura::query()->create([
+            'empresa_id' => $empresa->id,
+            'plano_id' => $plano->id,
+            'status' => 'ativa',
+            'gateway' => 'asaas',
+            'gateway_customer_id' => 'cus_nfse',
+            'gateway_subscription_id' => 'sub_nfse',
+            'inicio_vigencia' => now()->toDateString(),
+        ]);
+
+        $fatura = Fatura::query()->create([
+            'empresa_id' => $empresa->id,
+            'assinatura_id' => $assinatura->id,
+            'external_id' => 'pay_nfse',
+            'descricao' => 'Assinatura do sistema',
+            'valor' => 97,
+            'vencimento' => now()->toDateString(),
+            'status' => 'paga',
+        ]);
+
+        $response = $this->postJson(route('billing.webhooks.asaas'), [
+            'id' => 'evt_nfse_1',
+            'event' => 'INVOICE_AUTHORIZED',
+            'invoice' => [
+                'id' => 'inv_nfse_1',
+                'status' => 'AUTHORIZED',
+                'payment' => 'pay_nfse',
+                'number' => '12345',
+                'validationCode' => 'VALIDACAO123',
+                'pdfUrl' => 'https://example.com/nfse.pdf',
+                'xmlUrl' => 'https://example.com/nfse.xml',
+            ],
+        ], [
+            'X-Asaas-Webhook-Token' => 'token-webhook',
+        ]);
+
+        $response->assertOk()
+            ->assertJson([
+                'status' => 'ok',
+                'fatura_id' => $fatura->id,
+                'assinatura_id' => $assinatura->id,
+            ]);
+
+        $fatura->refresh();
+        $evento = EventoWebhook::query()
+            ->where('external_id', 'INVOICE_AUTHORIZED:inv_nfse_1')
+            ->firstOrFail();
+
+        $this->assertSame('autorizada', $fatura->status_nota_fiscal);
+        $this->assertSame('inv_nfse_1', $fatura->nota_fiscal_external_id);
+        $this->assertSame('12345', $fatura->nota_fiscal_numero);
+        $this->assertSame('VALIDACAO123', $fatura->nota_fiscal_chave);
+        $this->assertSame('https://example.com/nfse.pdf', $fatura->nota_fiscal_url_pdf);
+        $this->assertSame('https://example.com/nfse.xml', $fatura->nota_fiscal_url_xml);
+        $this->assertNotNull($fatura->nota_fiscal_emitida_em);
+        $this->assertSame('processado', $evento->status);
+        $this->assertSame($fatura->id, $evento->fatura_id);
+    }
+
     public function test_evento_sem_assinatura_correlacionada_fica_ignorado(): void
     {
         Config::set('billing.asaas.webhook_token', 'token-webhook');

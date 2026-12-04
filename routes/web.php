@@ -3,8 +3,10 @@
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Cadastros\CategoriaController;
 use App\Http\Controllers\Cadastros\ClienteController;
+use App\Http\Controllers\Cadastros\ImportacaoController;
 use App\Http\Controllers\Billing\AssinaturaController;
 use App\Http\Controllers\Billing\AsaasWebhookController;
+use App\Http\Controllers\BackupController;
 use App\Http\Controllers\Cadastros\ProdutoController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
@@ -53,6 +55,10 @@ Route::middleware(['auth', 'empresa.acesso'])->group(function () {
     });
 
     Route::middleware('role:admin')->group(function () {
+        Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
+        Route::post('/backup/gerar', [BackupController::class, 'gerar'])->middleware('throttle:10,1')->name('backup.gerar');
+        Route::post('/backup/senha', [BackupController::class, 'senha'])->middleware('throttle:10,1')->name('backup.senha');
+        Route::post('/backup/{nome}/download', [BackupController::class, 'download'])->middleware('throttle:10,1')->name('backup.download');
         Route::post('/assinatura/plano', [AssinaturaController::class, 'updatePlan'])->name('assinatura.plano.update');
         Route::post('/assinatura/cobranca', [AssinaturaController::class, 'createCharge'])->name('assinatura.cobranca.store');
         Route::post('/assinatura/cobranca/regenerar', [AssinaturaController::class, 'regenerateCharge'])->name('assinatura.cobranca.regenerate');
@@ -66,6 +72,11 @@ Route::middleware(['auth', 'empresa.acesso'])->group(function () {
     });
 
     Route::middleware('role:admin|gerente')->group(function () {
+        Route::get('/importacao/{tipo}', [ImportacaoController::class, 'inicio'])->name('importacao.inicio');
+        Route::get('/importacao/{tipo}/modelo', [ImportacaoController::class, 'modelo'])->name('importacao.modelo');
+        Route::post('/importacao/{tipo}/mapear', [ImportacaoController::class, 'mapear'])->name('importacao.mapear');
+        Route::post('/importacao/{tipo}/previa', [ImportacaoController::class, 'previa'])->name('importacao.previa');
+        Route::post('/importacao/{tipo}/confirmar', [ImportacaoController::class, 'confirmar'])->name('importacao.confirmar');
         Route::resource('categorias', CategoriaController::class)->except(['show']);
         Route::resource('produtos', ProdutoController::class);
         Route::get('/relatorios', IndexController::class)->name('relatorios.index');

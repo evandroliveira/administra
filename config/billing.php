@@ -23,6 +23,7 @@ return [
         'base_url' => env('ASAAS_BASE_URL', 'https://api.asaas.com/v3'),
         'billing_type' => env('ASAAS_BILLING_TYPE', 'UNDEFINED'),
         'subscription_cycle' => env('ASAAS_SUBSCRIPTION_CYCLE', 'MONTHLY'),
+        'invoice_settings' => env('ASAAS_INVOICE_SETTINGS', ''),
         'webhook_token' => env('ASAAS_WEBHOOK_TOKEN', ''),
         'timeout' => (int) env('ASAAS_TIMEOUT', 30),
     ],

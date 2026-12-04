@@ -130,7 +130,12 @@ class AsaasGateway
         $eventType = trim((string) ($payload['event'] ?? 'UNKNOWN')) ?: 'UNKNOWN';
         $paymentData = is_array($payload['payment'] ?? null) ? $payload['payment'] : [];
         $paymentId = trim((string) ($paymentData['id'] ?? $payload['id'] ?? ''));
-        $externalId = $paymentId !== '' ? $eventType.':'.$paymentId : $eventType;
+        $invoiceData = is_array($payload['invoice'] ?? null) ? $payload['invoice'] : [];
+        $invoiceId = trim((string) ($invoiceData['id'] ?? ''));
+        $isInvoiceEvent = str_starts_with($eventType, 'INVOICE_');
+        $externalId = $isInvoiceEvent
+            ? $eventType.':'.($invoiceId !== '' ? $invoiceId : ($paymentId !== '' ? $paymentId : $eventType))
+            : ($paymentId !== '' ? $eventType.':'.$paymentId : $eventType);
 
         $evento = EventoWebhook::query()->firstOrCreate(
             [
@@ -151,6 +156,40 @@ class AsaasGateway
         $contaReceber = null;
 
         try {
+            if ($isInvoiceEvent) {
+                $paymentId = trim((string) ($invoiceData['payment'] ?? ''));
+                $fatura = $paymentId !== ''
+                    ? Fatura::query()->where('external_id', $paymentId)->first()
+                    : null;
+
+                if ($fatura) {
+                    $fatura = $this->saveSubscriptionInvoiceStatus($fatura, $invoiceData, $eventType);
+                    $assinatura = $fatura->assinatura;
+
+                    $evento->fill([
+                        'empresa_id' => $fatura->empresa_id,
+                        'assinatura_id' => $fatura->assinatura_id,
+                        'fatura_id' => $fatura->id,
+                        'status' => 'processado',
+                        'erro' => null,
+                        'processado_em' => now(),
+                    ])->save();
+                } else {
+                    $evento->fill([
+                        'status' => 'ignorado',
+                        'erro' => 'Evento de nota fiscal recebido sem fatura de assinatura correlacionada.',
+                        'processado_em' => now(),
+                    ])->save();
+                }
+
+                return [
+                    'evento' => $evento,
+                    'fatura' => $fatura,
+                    'assinatura' => $assinatura,
+                    'contaReceber' => null,
+                ];
+            }
+
             if ($assinatura && $paymentData !== []) {
                 $fatura = $this->saveInvoice($assinatura, $paymentData);
 
@@ -305,6 +344,8 @@ class AsaasGateway
                 'gateway' => 'asaas',
             ])->save();
 
+            $this->configureSubscriptionInvoices($assinatura->gateway_subscription_id, true);
+
             return [
                 ...$response,
                 'id' => (string) ($response['id'] ?? $assinatura->gateway_subscription_id),
@@ -334,7 +375,133 @@ class AsaasGateway
             'gateway_subscription_id' => (string) ($response['id'] ?? ''),
         ])->save();
 
+        if ($assinatura->gateway_subscription_id !== '') {
+            $this->configureSubscriptionInvoices($assinatura->gateway_subscription_id, false);
+        }
+
         return $response;
+    }
+
+    private function configureSubscriptionInvoices(string $subscriptionId, bool $update): void
+    {
+        $settings = $this->subscriptionInvoiceSettings();
+
+        if ($settings === null) {
+            return;
+        }
+
+        $method = $update ? 'PUT' : 'POST';
+        $this->request(
+            $method,
+            '/subscriptions/'.$subscriptionId.'/invoiceSettings',
+            $settings,
+        );
+    }
+
+    private function subscriptionInvoiceSettings(): ?array
+    {
+        $json = trim((string) config('billing.asaas.invoice_settings', ''));
+
+        if ($json === '') {
+            return null;
+        }
+
+        try {
+            $settings = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            throw new BillingConfigurationException(
+                'ASAAS_INVOICE_SETTINGS precisa conter um JSON válido com as configurações fiscais.',
+                previous: $exception,
+            );
+        }
+
+        if (! is_array($settings)) {
+            throw new BillingConfigurationException('ASAAS_INVOICE_SETTINGS precisa ser um objeto JSON.');
+        }
+
+        if (empty($settings['municipalServiceId']) && empty($settings['municipalServiceCode'])) {
+            throw new BillingConfigurationException('Informe municipalServiceId ou municipalServiceCode em ASAAS_INVOICE_SETTINGS.');
+        }
+
+        $taxes = $settings['taxes'] ?? null;
+        if (! is_array($taxes)) {
+            throw new BillingConfigurationException('Informe o objeto taxes em ASAAS_INVOICE_SETTINGS conforme a configuração fiscal da conta Asaas.');
+        }
+
+        foreach (['retainIss', 'iss', 'pis', 'cofins', 'csll', 'inss', 'ir'] as $requiredTax) {
+            if (! array_key_exists($requiredTax, $taxes)) {
+                throw new BillingConfigurationException('O campo taxes.'.$requiredTax.' é obrigatório em ASAAS_INVOICE_SETTINGS.');
+            }
+        }
+
+        if (! is_bool($taxes['retainIss'])) {
+            throw new BillingConfigurationException('O campo taxes.retainIss deve ser true ou false em ASAAS_INVOICE_SETTINGS.');
+        }
+
+        foreach (['iss', 'pis', 'cofins', 'csll', 'inss', 'ir'] as $taxRate) {
+            if (! is_numeric($taxes[$taxRate])) {
+                throw new BillingConfigurationException('O campo taxes.'.$taxRate.' deve ser numérico em ASAAS_INVOICE_SETTINGS.');
+            }
+        }
+
+        $settings['effectiveDatePeriod'] ??= 'ON_PAYMENT_CONFIRMATION';
+
+        if (! in_array($settings['effectiveDatePeriod'], [
+            'ON_PAYMENT_CONFIRMATION',
+            'ON_PAYMENT_DUE_DATE',
+            'BEFORE_PAYMENT_DUE_DATE',
+            'ON_DUE_DATE_MONTH',
+            'ON_NEXT_MONTH',
+        ], true)) {
+            throw new BillingConfigurationException('effectiveDatePeriod inválido em ASAAS_INVOICE_SETTINGS.');
+        }
+
+        if ($settings['effectiveDatePeriod'] === 'BEFORE_PAYMENT_DUE_DATE'
+            && ! in_array((int) ($settings['daysBeforeDueDate'] ?? 0), [5, 10, 15, 30, 60], true)) {
+            throw new BillingConfigurationException('Para BEFORE_PAYMENT_DUE_DATE, informe daysBeforeDueDate igual a 5, 10, 15, 30 ou 60.');
+        }
+
+        unset($settings['taxes']['pisCofinsRetentionType']);
+
+        return $settings;
+    }
+
+    private function saveSubscriptionInvoiceStatus(Fatura $fatura, array $invoiceData, string $eventType): Fatura
+    {
+        $status = match ($eventType) {
+            'INVOICE_AUTHORIZED' => 'autorizada',
+            'INVOICE_ERROR' => 'erro',
+            'INVOICE_CANCELED' => 'cancelada',
+            'INVOICE_PROCESSING_CANCELLATION' => 'cancelamento_pendente',
+            'INVOICE_CANCELLATION_DENIED' => $fatura->status_nota_fiscal === 'autorizada' ? 'autorizada' : 'erro',
+            default => match (strtoupper(trim((string) ($invoiceData['status'] ?? '')))) {
+                'AUTHORIZED' => 'autorizada',
+                'ERROR' => 'erro',
+                'CANCELED' => 'cancelada',
+                default => 'pendente',
+            },
+        };
+
+        if ($fatura->status_nota_fiscal === 'autorizada'
+            && in_array($status, ['pendente', 'erro'], true)) {
+            $status = 'autorizada';
+        }
+
+        $fatura->forceFill([
+            'nota_fiscal_external_id' => (string) ($invoiceData['id'] ?? $fatura->nota_fiscal_external_id),
+            'status_nota_fiscal' => $status,
+            'nota_fiscal_numero' => (string) ($invoiceData['number'] ?? $fatura->nota_fiscal_numero),
+            'nota_fiscal_chave' => (string) ($invoiceData['validationCode'] ?? $fatura->nota_fiscal_chave),
+            'nota_fiscal_url_pdf' => (string) ($invoiceData['pdfUrl'] ?? $fatura->nota_fiscal_url_pdf),
+            'nota_fiscal_url_xml' => (string) ($invoiceData['xmlUrl'] ?? $fatura->nota_fiscal_url_xml),
+            'nota_fiscal_mensagem' => (string) ($invoiceData['statusDescription'] ?? $eventType),
+            'nota_fiscal_payload' => $invoiceData,
+            'nota_fiscal_emitida_em' => $status === 'autorizada'
+                ? ($fatura->nota_fiscal_emitida_em ?? now())
+                : $fatura->nota_fiscal_emitida_em,
+        ])->save();
+
+        return $fatura->refresh();
     }
 
     private function syncActionableInvoice(Assinatura $assinatura): ?Fatura

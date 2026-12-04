@@ -86,11 +86,16 @@
                                 </p>
                             </div>
 
-                            <label class="form-check d-flex align-items-center gap-2 mt-3 mb-0">
-                                <input type="hidden" name="emitir_nota_fiscal" value="0">
-                                <input type="checkbox" name="emitir_nota_fiscal" value="1" class="form-check-input" @checked(old('emitir_nota_fiscal'))>
-                                <span class="form-check-label fw-semibold text-dark">Emitir nota fiscal desta venda</span>
-                            </label>
+                            <div class="mt-3">
+                                <p class="fw-semibold text-dark mb-2">O cliente precisa de nota fiscal?</p>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <input type="radio" class="btn-check" name="emitir_nota_fiscal" id="emitir_nota_nao" value="0" autocomplete="off" @checked(! old('emitir_nota_fiscal'))>
+                                    <label class="btn btn-outline-secondary rounded-pill px-4" for="emitir_nota_nao">Não emitir nota</label>
+
+                                    <input type="radio" class="btn-check" name="emitir_nota_fiscal" id="emitir_nota_sim" value="1" autocomplete="off" @checked(old('emitir_nota_fiscal'))>
+                                    <label class="btn btn-outline-primary rounded-pill px-4" for="emitir_nota_sim">Emitir nota fiscal</label>
+                                </div>
+                            </div>
                         </div>
                     @endif
 

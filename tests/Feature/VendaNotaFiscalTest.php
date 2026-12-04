@@ -98,7 +98,7 @@ class VendaNotaFiscalTest extends TestCase
             ->get(route('vendas.create'))
             ->assertOk()
             ->assertSee('Nota Fiscal', false)
-            ->assertSee('Emitir nota fiscal desta venda', false);
+            ->assertSee('O cliente precisa de nota fiscal?', false);
     }
 
     public function test_cria_venda_ignora_nota_fiscal_quando_funcionalidade_desabilitada(): void

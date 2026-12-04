@@ -3,13 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\Empresa;
+use App\Support\Billing\BillingService;
 use App\Support\Brasil\BrazilianDocument;
 use App\Support\Brasil\BrazilianPhone;
-use App\Support\Billing\BillingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -55,6 +56,44 @@ class EmpresaController extends Controller
             'remover_logo' => ['nullable', 'in:0,1'],
         ]);
 
+        $podeConfigurarFiscal = (bool) $request->user()?->hasAnyRole(['admin', 'gerente']);
+
+        if ($podeConfigurarFiscal && $request->has('fiscal_ambiente')) {
+            $fiscal = $request->validate([
+                'fiscal_ativo' => ['nullable', 'in:0,1'],
+                'fiscal_ambiente' => ['required', 'in:homologacao,producao'],
+                'fiscal_token' => ['nullable', 'string', 'max:500'],
+                'remover_fiscal_token' => ['nullable', 'in:0,1'],
+                'fiscal_cfop_padrao' => ['required', 'digits:4'],
+                'fiscal_icms_situacao_padrao' => ['required', 'digits_between:2,3'],
+                'fiscal_icms_origem_padrao' => ['required', 'in:0,1,2,3,4,5,6,7,8'],
+            ]);
+
+            $novoToken = trim((string) ($fiscal['fiscal_token'] ?? ''));
+            $removerToken = $request->boolean('remover_fiscal_token') && $novoToken === '';
+            $temToken = $novoToken !== '' || (! $removerToken && filled($empresa->fiscal_token));
+            $cnpj = BrazilianDocument::digits((string) ($dados['documento'] ?? ''));
+
+            if ($request->boolean('fiscal_ativo') && (! $temToken || strlen($cnpj) !== 14)) {
+                throw ValidationException::withMessages([
+                    'fiscal_ativo' => 'Para emitir nota fiscal, informe o CNPJ da loja e o token da Focus NFe.',
+                ]);
+            }
+
+            $empresa->fill([
+                'fiscal_ativo' => $request->boolean('fiscal_ativo'),
+                'fiscal_ambiente' => $fiscal['fiscal_ambiente'],
+                'fiscal_cfop_padrao' => $fiscal['fiscal_cfop_padrao'],
+                'fiscal_icms_situacao_padrao' => $fiscal['fiscal_icms_situacao_padrao'],
+                'fiscal_icms_origem_padrao' => $fiscal['fiscal_icms_origem_padrao'],
+            ]);
+
+            if ($novoToken !== '') {
+                $empresa->fiscal_token = $novoToken;
+            } elseif ($removerToken) {
+                $empresa->fiscal_token = null;
+            }
+        }
         $logoAtual = $empresa->logo;
 
         if ($request->boolean('remover_logo') && $logoAtual) {

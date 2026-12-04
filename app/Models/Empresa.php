@@ -17,11 +17,21 @@ class Empresa extends Model
         'logo',
         'asaas_boleto_api_key',
         'ativa',
+        'fiscal_ativo',
+        'fiscal_ambiente',
+        'fiscal_token',
+        'fiscal_cfop_padrao',
+        'fiscal_icms_situacao_padrao',
+        'fiscal_icms_origem_padrao',
     ];
+
+    protected $hidden = ['asaas_boleto_api_key', 'fiscal_token'];
 
     protected $casts = [
         'ativa' => 'boolean',
         'asaas_boleto_api_key' => 'encrypted',
+        'fiscal_ativo' => 'boolean',
+        'fiscal_token' => 'encrypted',
     ];
 
     public function clientes(): HasMany

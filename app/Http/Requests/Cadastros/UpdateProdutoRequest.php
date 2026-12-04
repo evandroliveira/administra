@@ -43,6 +43,11 @@ class UpdateProdutoRequest extends FormRequest
             'estoque_atual' => ['nullable', 'integer', 'min:0'],
             'estoque_minimo' => ['nullable', 'integer', 'min:0'],
             'ativo' => ['nullable', 'boolean'],
+            'ncm' => ['nullable', 'digits:8'],
+            'cfop' => ['nullable', 'digits:4'],
+            'unidade_comercial' => ['nullable', 'string', 'max:6'],
+            'icms_origem' => ['nullable', 'in:0,1,2,3,4,5,6,7,8'],
+            'icms_situacao_tributaria' => ['nullable', 'digits_between:2,3'],
             'imagens' => ['nullable', 'array', 'max:5'],
             'imagens.*' => ['image', 'max:2048'],
         ];
@@ -67,6 +72,8 @@ class UpdateProdutoRequest extends FormRequest
             'estoque_atual' => $this->input('estoque_atual', 0),
             'estoque_minimo' => $this->input('estoque_minimo', 10),
             'ativo' => filter_var($this->input('ativo', true), FILTER_VALIDATE_BOOL),
+            'ncm' => $this->filled('ncm') ? preg_replace('/\D+/', '', (string) $this->input('ncm')) : null,
+            'cfop' => $this->filled('cfop') ? preg_replace('/\D+/', '', (string) $this->input('cfop')) : null,
         ]);
     }
 }

@@ -21,6 +21,10 @@ Administradores podem acessar **Backups** no menu, gerar ou baixar cópias da pr
 
 A geração diária às 2h depende da configuração do agendador no servidor. As cópias cobrem dados operacionais e imagens locais, mas não senhas, chaves de integração, sessões, assinaturas, faturas do sistema ou payloads de integração. A recuperação é assistida e disponível apenas em ambiente isolado; não substitui um backup completo da plataforma. Instruções e limitações: [backups na VPS](docs/producao-hostinger-vps.md#backups-por-empresa).
 
+## Nota fiscal por loja (NFC-e via Focus NFe)
+
+Cada loja configura em **Dados da empresa** (admin/gerente) o token da Focus NFe, o ambiente (homologação ou produção) e os padrões de CFOP, CST/CSOSN e origem. O certificado digital, o CSC e a inscrição estadual ficam na conta Focus NFe da loja. O NCM (8 dígitos) é obrigatório em cada produto; CFOP, unidade, origem e CST/CSOSN do produto sobrescrevem o padrão da loja. A nota só fica "emitida" quando a SEFAZ autoriza; notas em processamento são consultadas a cada 5 minutos (`fiscal:consultar-pendentes`, que depende do cron `schedule:run`). Comece sempre em homologação e valide os códigos com o contador. Requer `php artisan migrate --force`.
+
 ## About Laravel
 
 Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:

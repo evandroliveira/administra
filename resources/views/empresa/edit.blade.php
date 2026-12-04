@@ -114,6 +114,65 @@
                         </div>
                     </div>
 
+                    @if (auth()->user()->hasAnyRole(['admin', 'gerente']))
+                        <div class="col-12">
+                            <div class="border rounded-4 p-4">
+                                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                    <h2 class="h6 fw-semibold mb-0">Nota fiscal (NFC-e via Focus NFe)</h2>
+                                    @if ($empresa->fiscal_ativo)
+                                        <span class="badge text-bg-{{ $empresa->fiscal_ambiente === 'producao' ? 'success' : 'warning' }}">{{ $empresa->fiscal_ambiente === 'producao' ? 'Produção' : 'Homologação (teste)' }}</span>
+                                    @endif
+                                </div>
+                                <p class="small text-body-secondary mt-2">O certificado digital, o CSC e a inscrição estadual são cadastrados no painel da Focus NFe, na conta desta loja. Aqui ficam apenas o token e os padrões tributários. Confirme os códigos com o contador.</p>
+
+                                <input type="hidden" name="fiscal_ativo" value="0">
+                                <label class="form-check form-switch d-flex align-items-center gap-2 mb-3">
+                                    <input type="checkbox" name="fiscal_ativo" value="1" class="form-check-input" @checked(old('fiscal_ativo', $empresa->fiscal_ativo))>
+                                    <span class="form-check-label fw-semibold">Emitir nota fiscal por esta loja</span>
+                                </label>
+
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label for="fiscal_ambiente" class="form-label fw-semibold">Ambiente</label>
+                                        <select id="fiscal_ambiente" name="fiscal_ambiente" class="form-select form-select-lg">
+                                            <option value="homologacao" @selected(old('fiscal_ambiente', $empresa->fiscal_ambiente) === 'homologacao')>Homologação (teste, sem valor fiscal)</option>
+                                            <option value="producao" @selected(old('fiscal_ambiente', $empresa->fiscal_ambiente) === 'producao')>Produção (valor fiscal real)</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-md-8">
+                                        <div class="d-flex justify-content-between"><label for="fiscal_token" class="form-label fw-semibold">Token da Focus NFe</label>@if ($empresa->fiscal_token)<span class="badge text-bg-success align-self-start">Configurado</span>@endif</div>
+                                        <input id="fiscal_token" name="fiscal_token" type="password" autocomplete="new-password" class="form-control form-control-lg" placeholder="Cole um novo token apenas para substituir o atual">
+                                        <p class="small text-body-secondary mt-1 mb-0">O token de homologação é diferente do de produção.</p>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="fiscal_cfop_padrao" class="form-label fw-semibold">CFOP padrão</label>
+                                        <input id="fiscal_cfop_padrao" name="fiscal_cfop_padrao" type="text" inputmode="numeric" maxlength="4" value="{{ old('fiscal_cfop_padrao', $empresa->fiscal_cfop_padrao) }}" class="form-control form-control-lg">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="fiscal_icms_situacao_padrao" class="form-label fw-semibold">CST/CSOSN padrão</label>
+                                        <input id="fiscal_icms_situacao_padrao" name="fiscal_icms_situacao_padrao" type="text" inputmode="numeric" maxlength="3" value="{{ old('fiscal_icms_situacao_padrao', $empresa->fiscal_icms_situacao_padrao) }}" class="form-control form-control-lg">
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label for="fiscal_icms_origem_padrao" class="form-label fw-semibold">Origem padrão</label>
+                                        <select id="fiscal_icms_origem_padrao" name="fiscal_icms_origem_padrao" class="form-select form-select-lg">
+                                            @foreach (range(0, 8) as $origem)
+                                                <option value="{{ $origem }}" @selected((string) old('fiscal_icms_origem_padrao', $empresa->fiscal_icms_origem_padrao) === (string) $origem)>{{ $origem }}{{ $origem === 0 ? ' - Nacional' : '' }}</option>
+                                            @endforeach
+                                        </select>
+                                    </div>
+                                </div>
+
+                                @if ($empresa->fiscal_token)
+                                    <label class="form-check d-flex align-items-center gap-2 text-danger-emphasis mt-3 mb-0">
+                                        <input type="hidden" name="remover_fiscal_token" value="0">
+                                        <input type="checkbox" name="remover_fiscal_token" value="1" class="form-check-input">
+                                        <span class="form-check-label fw-semibold">Remover token fiscal da loja</span>
+                                    </label>
+                                @endif
+                            </div>
+                        </div>
+                    @endif
+
                     <div class="col-12">
                         <div class="border rounded-4 p-4">
                         <label for="logo" class="form-label fw-semibold">Logo da empresa</label>

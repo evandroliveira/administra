@@ -98,7 +98,7 @@ class VendaController extends Controller
                 'forma_recebimento' => $formaRecebimentoFiltro,
             ],
             'formasRecebimento' => ContaReceber::FORMAS_RECEBIMENTO,
-            'fiscalHabilitada' => $fiscalService->enabled(),
+            'fiscalHabilitada' => $fiscalService->enabled($empresaId),
             'exportCsvUrl' => route('vendas.index', array_filter([
                 'status' => $statusFiltro,
                 'categoria_id' => $categoriaFiltro,
@@ -149,9 +149,9 @@ class VendaController extends Controller
             'produtos' => $produtos,
             'categorias' => $categorias,
             'metodosPagamentoReceber' => PagamentoReceber::METODOS,
-            'fiscalHabilitada' => $fiscalService->enabled(),
-            'fiscalConfigurada' => $fiscalService->configured(),
-            'fiscalProviderLabel' => $fiscalService->providerLabel(),
+            'fiscalHabilitada' => $fiscalService->enabled($empresaId),
+            'fiscalConfigurada' => $fiscalService->configured($empresaId),
+            'fiscalProviderLabel' => $fiscalService->providerLabel($empresaId),
             'promissoriaHabilitada' => $billingService->featureEnabled($assinatura, 'permite_promissoria'),
         ]);
     }
@@ -443,7 +443,7 @@ class VendaController extends Controller
 
         return view('vendas.show', [
             'venda' => $venda,
-            'fiscalHabilitada' => app(FiscalService::class)->enabled(),
+            'fiscalHabilitada' => app(FiscalService::class)->enabled((int) $venda->empresa_id),
         ]);
     }
 
@@ -585,7 +585,7 @@ class VendaController extends Controller
 
     private function processarNotaFiscalAutomaticamente(FiscalService $fiscalService, Venda $venda): ?string
     {
-        if (! $fiscalService->enabled()) {
+        if (! $fiscalService->enabled($venda->empresa_id)) {
             $fiscalService->requestEmission($venda);
         } elseif ($venda->podeEmitirNotaFiscal()) {
             try {

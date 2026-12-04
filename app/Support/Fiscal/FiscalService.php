@@ -2,6 +2,7 @@
 
 namespace App\Support\Fiscal;
 
+use App\Models\Empresa;
 use App\Models\Venda;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -10,37 +11,43 @@ use Illuminate\Support\Facades\Http;
 
 class FiscalService
 {
-    public function enabled(): bool
+    public function enabled(Empresa|int|null $empresa = null): bool
     {
-        return (bool) config('services.fiscal.enabled', false);
+        return $this->empresaFiscalAtiva($empresa) || (bool) config('services.fiscal.enabled', false);
     }
 
-    public function provider(): string
+    public function provider(Empresa|int|null $empresa = null): string
     {
+        if ($this->empresaFiscalAtiva($empresa)) {
+            return 'focus_nfe';
+        }
+
         return strtolower(trim((string) config('services.fiscal.provider', '')));
     }
 
-    public function providerLabel(): string
+    public function providerLabel(Empresa|int|null $empresa = null): string
     {
-        if (! $this->enabled()) {
+        if (! $this->enabled($empresa)) {
             return 'Desabilitado';
         }
 
-        return match ($this->provider()) {
+        return match ($this->provider($empresa)) {
+            'focus_nfe' => 'Focus NFe (NFC-e)',
             'mock' => 'Simulação local',
             'custom_api' => trim((string) config('services.fiscal.provider_name', '')) ?: 'API fiscal externa',
             '' => 'Não configurado',
-            default => $this->provider(),
+            default => $this->provider($empresa),
         };
     }
 
-    public function configured(): bool
+    public function configured(Empresa|int|null $empresa = null): bool
     {
-        if (! $this->enabled()) {
+        if (! $this->enabled($empresa)) {
             return false;
         }
 
-        return match ($this->provider()) {
+        return match ($this->provider($empresa)) {
+            'focus_nfe' => trim((string) $this->resolverEmpresa($empresa)?->fiscal_token) !== '',
             'mock' => true,
             'custom_api' => trim((string) config('services.fiscal.api_url', '')) !== '',
             default => false,
@@ -51,7 +58,7 @@ class FiscalService
     {
         $venda->loadMissing(['empresa', 'cliente', 'itens.produto']);
 
-        if (! $this->enabled()) {
+        if (! $this->enabled($venda->empresa)) {
             return $this->updateStatus(
                 $venda,
                 'nao_emitir',
@@ -60,7 +67,7 @@ class FiscalService
             );
         }
 
-        $provider = $this->provider();
+        $provider = $this->provider($venda->empresa);
 
         if ($provider === '') {
             return $this->updateStatus(
@@ -72,6 +79,7 @@ class FiscalService
         }
 
         $resultado = match ($provider) {
+            'focus_nfe' => $this->emitFocusNfe($venda),
             'mock' => $this->emitMock($venda),
             'custom_api' => $this->emitCustomApi($venda),
             default => throw new FiscalConfigurationException('FISCAL_PROVIDER inválido: '.$provider.'.'),
@@ -79,7 +87,7 @@ class FiscalService
 
         return $this->updateStatus(
             $venda,
-            (string) ($resultado['status'] ?? 'emitida'),
+            (string) ($resultado['status'] ?? 'pendente'),
             (string) ($resultado['mensagem'] ?? ''),
             [
                 'emitir_nota_fiscal' => true,
@@ -157,6 +165,30 @@ class FiscalService
         ];
     }
 
+    private function empresaFiscalAtiva(Empresa|int|null $empresa): bool
+    {
+        return (bool) $this->resolverEmpresa($empresa)?->fiscal_ativo;
+    }
+
+    private function resolverEmpresa(Empresa|int|null $empresa): ?Empresa
+    {
+        return is_int($empresa) ? Empresa::query()->find($empresa) : $empresa;
+    }
+
+    private function emitFocusNfe(Venda $venda): array
+    {
+        $emissor = new FocusNfeEmissor;
+
+        try {
+            // Nota já enviada e em processamento: apenas consulta, sem reenviar.
+            return $venda->status_nota_fiscal === 'pendente' && ! empty($venda->nota_fiscal_payload['status'])
+                ? $emissor->consultar($venda)
+                : $emissor->emitir($venda);
+        } catch (ConnectionException $exception) {
+            throw new FiscalEmissionException('Não foi possível acessar a Focus NFe: '.$exception->getMessage(), 0, $exception);
+        }
+    }
+
     private function emitMock(Venda $venda): array
     {
         $emitidaEm = now();
@@ -228,10 +260,10 @@ class FiscalService
 
     private function normalizeResponse(array $data): array
     {
-        $status = strtolower(trim((string) ($data['status'] ?? $data['invoiceStatus'] ?? 'emitida')));
+        $status = strtolower(trim((string) ($data['status'] ?? $data['invoiceStatus'] ?? 'pendente')));
 
         if (! in_array($status, ['pendente', 'emitida', 'erro'], true)) {
-            $status = 'emitida';
+            $status = 'pendente';
         }
 
         return [

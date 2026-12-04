@@ -97,6 +97,11 @@
                                 </div>
                             </div>
                         </div>
+                    @else
+                        <div class="border rounded-4 p-4 bg-light-subtle">
+                            <h3 class="h5 fw-semibold text-dark mb-2">Nota Fiscal</h3>
+                            <p class="text-body-secondary mb-0">A emissão de nota fiscal não está ativada para esta loja. Para perguntar na venda se o cliente precisa de nota, ative-a em <a href="{{ route('empresa.edit') }}">Dados da empresa</a> (Nota fiscal).</p>
+                        </div>
                     @endif
 
                     <div class="border rounded-4 p-4">
